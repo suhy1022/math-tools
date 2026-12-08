@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>平面向量的線性組合 | 互動式數學教學</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overscroll-behavior: none;
+    }
+    /* Custom range slider styling for clean math-app feel */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f172a;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].slider-blue::-webkit-slider-thumb { background: #2563eb; }
+    input[type="range"].slider-green::-webkit-slider-thumb { background: #16a34a; }
+    input[type="range"].slider-orange::-webkit-slider-thumb { background: #ea580c; }
+    input[type="range"].slider-purple::-webkit-slider-thumb { background: #7c3aed; }
+
+    /* Prevent text selection while dragging on canvas */
+    #mathCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* Custom subtle scrollbar for control panel */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .vec-arrow {
+      position: relative;
+      display: inline-block;
+      padding-top: 2px;
+    }
+    .vec-arrow::before {
+      content: "→";
+      position: absolute;
+      top: -0.58em;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72em;
+      font-weight: 700;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- 頂部導覽列與即時數學式 -->
+  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20 shadow-sm">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+        2D
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">平面向量的線性組合</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Linear Combination of 2D Vectors</p>
+      </div>
+    </div>
+
+    <!-- 即時數學式顯示區 -->
+    <div id="formulaDisplay" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-1.5 text-sm sm:text-base font-medium text-slate-800 flex items-center gap-2 shadow-inner overflow-x-auto max-w-full">
+      <!-- 由 JS 動態更新 -->
+    </div>
+  </header>
+
+  <!-- 主內容區：桌面版左畫布右面板；平板直向/手機上畫布下面板 -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- 左側 / 上方：互動畫布區 -->
+    <section class="relative flex-1 min-h-[44vh] lg:min-h-0 bg-slate-50 overflow-hidden flex flex-col">
+      <!-- 畫布本體 -->
+      <canvas id="mathCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+      <!-- 左上角：操作提示與共線警告 -->
+      <div class="absolute top-3 left-3 right-3 pointer-events-none flex flex-col items-start gap-2">
+        <div class="bg-white/90 backdrop-blur-sm border border-slate-200/80 rounded-xl px-3 py-1.5 text-xs text-slate-600 shadow-sm flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>拖曳 <b>A</b> 改變基底</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-green-600 inline-block"></span>拖曳 <b>B</b> 改變基底</span>
+          <span id="dragPHint" class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block"></span>拖曳 <b>P</b> 更新 (x, y)</span>
+        </div>
+
+        <!-- 共線溫和提示 -->
+        <div id="collinearWarning" class="hidden bg-amber-50/95 border border-amber-300 text-amber-800 rounded-xl px-3 py-1.5 text-xs font-medium shadow-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4 shrink-0 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          <span>提示：向量 OA 與 OB 接近共線（平行），線性組合將退化至同一直線上。</span>
+        </div>
+      </div>
+
+      <!-- 右下角：畫布視角與網格快速工具列 -->
+      <div class="absolute bottom-3 right-3 flex items-center gap-1.5 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl p-1.5 shadow-sm">
+        <button id="btnZoomOut" title="縮小視角" class="w-8 h-8 rounded-lg hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+        </button>
+        <span id="zoomLabel" class="text-xs font-medium text-slate-500 w-10 text-center select-none">100%</span>
+        <button id="btnZoomIn" title="放大視角" class="w-8 h-8 rounded-lg hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center text-slate-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+        </button>
+        <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+        <button id="btnResetAll" title="重設視角與向量" class="px-2.5 h-8 rounded-lg hover:bg-slate-100 active:bg-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          重設
+        </button>
+      </div>
+    </section>
+
+    <!-- 右側 / 下方：控制面板 -->
+    <aside class="w-full lg:w-[400px] xl:w-[420px] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col shrink-0 max-h-[52vh] lg:max-h-none">
+
+      <!-- 模式切換分頁 -->
+      <div class="p-3 border-b border-slate-100 shrink-0">
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+          <button id="tabPoint" class="py-2 px-3 rounded-lg text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm">
+            單點模式
+          </button>
+          <button id="tabRegion" class="py-2 px-3 rounded-lg text-sm font-semibold transition-all text-slate-500 hover:text-slate-800">
+            區域與軌跡模式
+          </button>
+        </div>
+      </div>
+
+      <!-- 可捲動的控制內容區 -->
+      <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+
+        <!-- ==================== 單點模式控制項 ==================== -->
+        <div id="panelPoint" class="space-y-4">
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold text-slate-800">係數設定 (以 OA, OB 為基底)</h2>
+              <span class="text-xs font-mono bg-orange-100 text-orange-700 px-2 py-0.5 rounded-md font-semibold" id="pointCoordBadge">P(1.2, 0.8)</span>
+            </div>
+
+            <!-- x 係數 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="inputX" class="text-sm font-semibold text-blue-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                  係數 x (沿 OA 方向)
+                </label>
+                <input id="inputX" type="number" step="0.1" value="1.2" class="w-20 text-right font-mono text-sm font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <input id="sliderX" type="range" min="-3" max="3" step="0.1" value="1.2" class="w-full slider-blue" />
+              <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                <span>-3</span><span>-1.5</span><span>0</span><span>1.5</span><span>3</span>
+              </div>
+            </div>
+
+            <!-- y 係數 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="inputY" class="text-sm font-semibold text-green-700 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-green-600"></span>
+                  係數 y (沿 OB 方向)
+                </label>
+                <input id="inputY" type="number" step="0.1" value="0.8" class="w-20 text-right font-mono text-sm font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-green-500" />
+              </div>
+              <input id="sliderY" type="range" min="-3" max="3" step="0.1" value="0.8" class="w-full slider-green" />
+              <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                <span>-3</span><span>-1.5</span><span>0</span><span>1.5</span><span>3</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 移動軌跡功能 -->
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <input id="chkPointTrail" type="checkbox" class="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 border-slate-300" />
+                <span class="text-sm font-semibold text-slate-800">顯示 P 點移動軌跡</span>
+              </label>
+              <button id="btnClearTrail" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition">
+                清除軌跡
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              開啟後，固定 y 並拉動 x 滑桿，可觀察 P 點沿著平行於 OA 的直線移動；固定 x 拉動 y 則平行於 OB。
+            </p>
+          </div>
+        </div>
+
+        <!-- ==================== 區域與軌跡模式控制項 ==================== -->
+        <div id="panelRegion" class="hidden space-y-4">
+
+          <!-- 常見高中範例快速按鈕 -->
+          <div class="space-y-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">常見高中範例</h2>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-preset="parallelogram" class="preset-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50/40 transition">
+                <div class="text-xs font-bold text-slate-800">平行四邊形</div>
+                <div class="text-[11px] font-mono text-slate-500 mt-0.5">0≤x≤1, 0≤y≤1</div>
+              </button>
+              <button data-preset="triangle" class="preset-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50/40 transition">
+                <div class="text-xs font-bold text-slate-800">三角形 △OAB</div>
+                <div class="text-[11px] font-mono text-slate-500 mt-0.5">x,y∈[0,1], x+y≤1</div>
+              </button>
+              <button data-preset="segmentAB" class="preset-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50/40 transition">
+                <div class="text-xs font-bold text-slate-800">線段 AB</div>
+                <div class="text-[11px] font-mono text-slate-500 mt-0.5">x,y∈[0,1], x+y=1</div>
+              </button>
+              <button data-preset="extended" class="preset-btn text-left p-2.5 rounded-xl border border-slate-200 bg-white hover:border-orange-400 hover:bg-orange-50/40 transition">
+                <div class="text-xs font-bold text-slate-800">延伸區域</div>
+                <div class="text-[11px] font-mono text-slate-500 mt-0.5">0≤x≤2, -1≤y≤1</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- x 與 y 範圍設定 -->
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-4">
+            <!-- x 範圍 -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-blue-700">x 範圍 (x<sub>min</sub> ≤ x ≤ x<sub>max</sub>)</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>x<sub>min</sub></span>
+                    <input id="inXMin" type="number" step="0.1" value="0" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slXMin" type="range" min="-3" max="3" step="0.1" value="0" class="w-full slider-blue" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>x<sub>max</sub></span>
+                    <input id="inXMax" type="number" step="0.1" value="1" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slXMax" type="range" min="-3" max="3" step="0.1" value="1" class="w-full slider-blue" />
+                </div>
+              </div>
+            </div>
+
+            <div class="h-px bg-slate-200"></div>
+
+            <!-- y 範圍 -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-green-700">y 範圍 (y<sub>min</sub> ≤ y ≤ y<sub>max</sub>)</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>y<sub>min</sub></span>
+                    <input id="inYMin" type="number" step="0.1" value="0" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slYMin" type="range" min="-3" max="3" step="0.1" value="0" class="w-full slider-green" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>y<sub>max</sub></span>
+                    <input id="inYMax" type="number" step="0.1" value="1" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slYMax" type="range" min="-3" max="3" step="0.1" value="1" class="w-full slider-green" />
+                </div>
+              </div>
+            </div>
+
+            <div class="h-px bg-slate-200"></div>
+
+            <!-- 進階條件：x + y 限制 -->
+            <div class="space-y-2.5">
+              <label class="flex items-center gap-2 cursor-pointer select-none">
+                <input id="chkSumLimit" type="checkbox" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-slate-300" />
+                <span class="text-sm font-bold text-purple-700">進階條件：x + y 範圍限制</span>
+              </label>
+
+              <div id="sumControls" class="grid grid-cols-2 gap-3 opacity-40 pointer-events-none transition-opacity">
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>s<sub>min</sub></span>
+                    <input id="inSMin" type="number" step="0.1" value="0" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slSMin" type="range" min="-4" max="4" step="0.1" value="0" class="w-full slider-purple" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs text-slate-500 mb-1">
+                    <span>s<sub>max</sub></span>
+                    <input id="inSMax" type="number" step="0.1" value="1" class="w-16 text-right font-mono font-semibold bg-white border border-slate-300 rounded px-1.5 py-0.5 text-slate-800" />
+                  </div>
+                  <input id="slSMax" type="range" min="-4" max="4" step="0.1" value="1" class="w-full slider-purple" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 幾何結果與面積倍率 + 動態掃描控制 -->
+          <div class="bg-orange-50/70 rounded-2xl p-4 border border-orange-200/80 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-orange-800 uppercase tracking-wide">幾何結果分析</div>
+                <div id="regionSummary" class="text-sm font-semibold text-slate-800 mt-0.5">二維區域（平行四邊形）</div>
+                <div id="regionAreaInfo" class="text-xs text-slate-600 mt-0.5">面積 = 1.00 × 平行四邊形 OACB 面積</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btnToggleScan" class="flex-1 py-2 px-3 rounded-xl bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"></path></svg>
+                <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"></path></svg>
+                <span id="scanBtnText">播放動態掃描軌跡</span>
+              </button>
+              <button id="btnClearScan" class="py-2 px-3 rounded-xl bg-white border border-orange-200 hover:bg-orange-100/60 text-orange-800 text-xs font-semibold transition">
+                清除掃描點
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 共用顯示設定 ==================== -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">畫布顯示設定</h2>
+          <label class="flex items-center justify-between cursor-pointer select-none py-0.5">
+            <span class="text-sm text-slate-700 font-medium">斜坐標網格 (OA, OB 整數倍)</span>
+            <input id="chkObliqueGrid" type="checkbox" checked class="w-4 h-4 rounded text-slate-900 focus:ring-slate-700 border-slate-300" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer select-none py-0.5">
+            <span class="text-sm text-slate-700 font-medium">直角坐標網格</span>
+            <input id="chkCartesianGrid" type="checkbox" class="w-4 h-4 rounded text-slate-900 focus:ring-slate-700 border-slate-300" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer select-none py-0.5">
+            <span class="text-sm text-slate-700 font-medium">平行四邊形法則輔助虛線</span>
+            <input id="chkAuxLines" type="checkbox" checked class="w-4 h-4 rounded text-slate-900 focus:ring-slate-700 border-slate-300" />
+          </label>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /**
+     * 平面向量的線性組合 (Linear Combination of 2D Vectors)
+     * 單檔互動式數學教學應用程式
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. 狀態管理 (Application State)
+      // ==========================================
+      const DEFAULT_A = { x: 2.2, y: 0.4 };
+      const DEFAULT_B = { x: 0.7, y: 2.0 };
+      const DEFAULT_SCALE = 72; // pixels per world unit
+
+      const state = {
+        mode: 'point', // 'point' | 'region'
+
+        // 基底向量 OA, OB (直角世界坐標)
+        A: { ...DEFAULT_A },
+        B: { ...DEFAULT_B },
+
+        // 視角參數
+        scale: DEFAULT_SCALE,
+        panOffset: { x: 0, y: 0 }, // 相對於畫布中心的像素偏移
+
+        // 顯示開關
+        showObliqueGrid: true,
+        showCartesianGrid: false,
+        showAuxLines: true,
+
+        // 單點模式參數
+        px: 1.2,
+        py: 0.8,
+        showPointTrail: false,
+        pointTrail: [], // 儲存 {x, y} 基底係數
+
+        // 區域模式參數
+        xMin: 0,
+        xMax: 1,
+        yMin: 0,
+        yMax: 1,
+        sumLimitEnabled: false,
+        sMin: 0,
+        sMax: 1,
+
+        // 動態掃描狀態
+        isScanning: false,
+        scanT: 0,
+        scanCurrent: null, // {x, y}
+        scanDots: [],      // 儲存 {x, y} 基底係數
+
+        // 互動拖曳狀態
+        dragging: null,    // null | 'A' | 'B' | 'P' | 'pan'
+        dragStartScreen: { x: 0, y: 0 },
+        dragStartPan: { x: 0, y: 0 },
+        activePointerId: null
+      };
+
+      // ==========================================
+      // 2. DOM 元素參照
+      // ==========================================
+      const canvas = document.getElementById('mathCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const formulaDisplay = document.getElementById('formulaDisplay');
+      const collinearWarning = document.getElementById('collinearWarning');
+      const dragPHint = document.getElementById('dragPHint');
+      const zoomLabel = document.getElementById('zoomLabel');
+
+      // 分頁與面板
+      const tabPoint = document.getElementById('tabPoint');
+      const tabRegion = document.getElementById('tabRegion');
+      const panelPoint = document.getElementById('panelPoint');
+      const panelRegion = document.getElementById('panelRegion');
+
+      // 單點模式控制項
+      const inputX = document.getElementById('inputX');
+      const sliderX = document.getElementById('sliderX');
+      const inputY = document.getElementById('inputY');
+      const sliderY = document.getElementById('sliderY');
+      const pointCoordBadge = document.getElementById('pointCoordBadge');
+      const chkPointTrail = document.getElementById('chkPointTrail');
+      const btnClearTrail = document.getElementById('btnClearTrail');
+
+      // 區域模式控制項
+      const inXMin = document.getElementById('inXMin');
+      const slXMin = document.getElementById('slXMin');
+      const inXMax = document.getElementById('inXMax');
+      const slXMax = document.getElementById('slXMax');
+      const inYMin = document.getElementById('inYMin');
+      const slYMin = document.getElementById('slYMin');
+      const inYMax = document.getElementById('inYMax');
+      const slYMax = document.getElementById('slYMax');
+
+      const chkSumLimit = document.getElementById('chkSumLimit');
+      const sumControls = document.getElementById('sumControls');
+      const inSMin = document.getElementById('inSMin');
+      const slSMin = document.getElementById('slSMin');
+      const inSMax = document.getElementById('inSMax');
+      const slSMax = document.getElementById('slSMax');
+
+      const regionSummary = document.getElementById('regionSummary');
+      const regionAreaInfo = document.getElementById('regionAreaInfo');
+      const btnToggleScan = document.getElementById('btnToggleScan');
+      const btnClearScan = document.getElementById('btnClearScan');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+      const scanBtnText = document.getElementById('scanBtnText');
+
+      // 顯示設定與工具列
+      const chkObliqueGrid = document.getElementById('chkObliqueGrid');
+      const chkCartesianGrid = document.getElementById('chkCartesianGrid');
+      const chkAuxLines = document.getElementById('chkAuxLines');
+      const btnZoomIn = document.getElementById('btnZoomIn');
+      const btnZoomOut = document.getElementById('btnZoomOut');
+      const btnResetAll = document.getElementById('btnResetAll');
+
+      // ==========================================
+      // 3. 數學與坐標轉換工具 (Math & Geometry)
+      // ==========================================
+      let canvasWidth = 0;
+      let canvasHeight = 0;
+
+      function getOriginScreen() {
+        return {
+          x: canvasWidth * 0.42 + state.panOffset.x,
+          y: canvasHeight * 0.62 + state.panOffset.y
+        };
+      }
+
+      function worldToScreen(wx, wy) {
+        const o = getOriginScreen();
+        return {
+          x: o.x + wx * state.scale,
+          y: o.y - wy * state.scale
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const o = getOriginScreen();
+        return {
+          x: (sx - o.x) / state.scale,
+          y: (o.y - sy) / state.scale
+        };
+      }
+
+      function basisToWorld(bx, by) {
+        return {
+          x: bx * state.A.x + by * state.B.x,
+          y: bx * state.A.y + by * state.B.y
+        };
+      }
+
+      function basisToScreen(bx, by) {
+        const w = basisToWorld(bx, by);
+        return worldToScreen(w.x, w.y);
+      }
+
+      function getDeterminant() {
+        return state.A.x * state.B.y - state.A.y * state.B.x;
+      }
+
+      function worldToBasis(wx, wy) {
+        const det = getDeterminant();
+        if (Math.abs(det) < 1e-6) return null;
+        return {
+          x: (wx * state.B.y - wy * state.B.x) / det,
+          y: (state.A.x * wy - state.A.y * wx) / det
+        };
+      }
+
+      function fmtNum(n, digits = 1) {
+        const rounded = Math.round(n * Math.pow(10, digits)) / Math.pow(10, digits);
+        return Object.is(rounded, -0) ? '0' : Number(rounded.toFixed(digits)).toString();
+      }
+
+      // ==========================================
+      // 4. 精確多邊形裁切演算法 (Exact 2D Half-Plane Intersection)
+      // ==========================================
+      /**
+       * 在 (x, y) 係數平面求解以下聯立不等式的交集：
+       *   xMin <= x <= xMax
+       *   yMin <= y <= yMax
+       *   (選填) sMin <= x + y <= sMax
+       * 回傳物件：{ type: 'empty' | 'point' | 'segment' | 'polygon', vertices: [{x, y}, ...], area: number }
+       */
+      function computeRegionGeometry() {
+        const EPS = 1e-7;
+        const { xMin, xMax, yMin, yMax, sumLimitEnabled, sMin, sMax } = state;
+
+        if (xMin > xMax + EPS || yMin > yMax + EPS) {
+          return { type: 'empty', vertices: [], area: 0 };
+        }
+        if (sumLimitEnabled && sMin > sMax + EPS) {
+          return { type: 'empty', vertices: [], area: 0 };
+        }
+
+        const xEq = Math.abs(xMax - xMin) < EPS;
+        const yEq = Math.abs(yMax - yMin) < EPS;
+
+        // 情況 1：x 與 y 皆固定 -> 單點
+        if (xEq && yEq) {
+          const x = (xMin + xMax) / 2;
+          const y = (yMin + yMax) / 2;
+          if (!sumLimitEnabled || (x + y >= sMin - EPS && x + y <= sMax + EPS)) {
+            return { type: 'point', vertices: [{ x, y }], area: 0 };
+          }
+          return { type: 'empty', vertices: [], area: 0 };
+        }
+
+        // 情況 2：僅 x 固定 -> 垂直線段
+        if (xEq) {
+          const x = (xMin + xMax) / 2;
+          let lo = yMin, hi = yMax;
+          if (sumLimitEnabled) {
+            lo = Math.max(lo, sMin - x);
+            hi = Math.min(hi, sMax - x);
+          }
+          if (lo > hi + EPS) return { type: 'empty', vertices: [], area: 0 };
+          if (Math.abs(hi - lo) < EPS) {
+            return { type: 'point', vertices: [{ x, y: (lo + hi) / 2 }], area: 0 };
+          }
+          return { type: 'segment', vertices: [{ x, y: lo }, { x, y: hi }], area: 0 };
+        }
+
+        // 情況 3：僅 y 固定 -> 水平線段
+        if (yEq) {
+          const y = (yMin + yMax) / 2;
+          let lo = xMin, hi = xMax;
+          if (sumLimitEnabled) {
+            lo = Math.max(lo, sMin - y);
+            hi = Math.min(hi, sMax - y);
+          }
+          if (lo > hi + EPS) return { type: 'empty', vertices: [], area: 0 };
+          if (Math.abs(hi - lo) < EPS) {
+            return { type: 'point', vertices: [{ x: (lo + hi) / 2, y }], area: 0 };
+          }
+          return { type: 'segment', vertices: [{ x: lo, y }, { x: hi, y }], area: 0 };
+        }
+
+        // 情況 4：x + y 為定值 (sMin == sMax) -> 斜線段與矩形交集
+        if (sumLimitEnabled && Math.abs(sMax - sMin) < EPS) {
+          const s = (sMin + sMax) / 2;
+          // y = s - x, 需滿足 yMin <= s - x <= yMax => s - yMax <= x <= s - yMin
+          const lo = Math.max(xMin, s - yMax);
+          const hi = Math.min(xMax, s - yMin);
+          if (lo > hi + EPS) return { type: 'empty', vertices: [], area: 0 };
+          if (Math.abs(hi - lo) < EPS) {
+            const x = (lo + hi) / 2;
+            return { type: 'point', vertices: [{ x, y: s - x }], area: 0 };
+          }
+          return {
+            type: 'segment',
+            vertices: [
+              { x: lo, y: s - lo },
+              { x: hi, y: s - hi }
+            ],
+            area: 0
+          };
+        }
+
+        // 情況 5：一般二維多邊形，使用 Sutherland-Hodgman 半平面裁切
+        let poly = [
+          { x: xMin, y: yMin },
+          { x: xMax, y: yMin },
+          { x: xMax, y: yMax },
+          { x: xMin, y: yMax }
+        ];
+
+        // 裁切函數：保留 a*x + b*y <= c 的半平面
+        function clipHalfPlane(vertices, a, b, c) {
+          if (vertices.length === 0) return [];
+          const out = [];
+          for (let i = 0; i < vertices.length; i++) {
+            const curr = vertices[i];
+            const prev = vertices[(i + vertices.length - 1) % vertices.length];
+            const currVal = a * curr.x + b * curr.y - c;
+            const prevVal = a * prev.x + b * prev.y - c;
+            const currIn = currVal <= EPS;
+            const prevIn = prevVal <= EPS;
+
+            if (currIn !== prevIn) {
+              const t = prevVal / (prevVal - currVal);
+              out.push({
+                x: prev.x + t * (curr.x - prev.x),
+                y: prev.y + t * (curr.y - prev.y)
+              });
+            }
+            if (currIn) {
+              out.push(curr);
+            }
+          }
+          return out;
+        }
+
+        if (sumLimitEnabled) {
+          // x + y <= sMax
+          poly = clipHalfPlane(poly, 1, 1, sMax);
+          // -x - y <= -sMin  (即 x + y >= sMin)
+          poly = clipHalfPlane(poly, -1, -1, -sMin);
+        }
+
+        // 去除重複頂點
+        const clean = [];
+        for (const p of poly) {
+          if (clean.length === 0) {
+            clean.push(p);
+          } else {
+            const last = clean[clean.length - 1];
+            if (Math.hypot(p.x - last.x, p.y - last.y) > 1e-5) {
+              clean.push(p);
+            }
+          }
+        }
+        if (clean.length > 1) {
+          const first = clean[0];
+          const last = clean[clean.length - 1];
+          if (Math.hypot(first.x - last.x, first.y - last.y) <= 1e-5) {
+            clean.pop();
+          }
+        }
+
+        if (clean.length === 0) return { type: 'empty', vertices: [], area: 0 };
+        if (clean.length === 1) return { type: 'point', vertices: clean, area: 0 };
+        if (clean.length === 2) return { type: 'segment', vertices: clean, area: 0 };
+
+        // 鞋帶公式 (Shoelace Formula) 計算 (x, y) 空間面積（即相對於平行四邊形 OACB 的面積倍率）
+        let area2 = 0;
+        for (let i = 0; i < clean.length; i++) {
+          const p1 = clean[i];
+          const p2 = clean[(i + 1) % clean.length];
+          area2 += (p1.x * p2.y - p2.x * p1.y);
+        }
+        const area = Math.abs(area2) * 0.5;
+        if (area < 1e-6) {
+          return { type: 'segment', vertices: [clean[0], clean[1]], area: 0 };
+        }
+        return { type: 'polygon', vertices: clean, area };
+      }
+
+      // ==========================================
+      // 5. 畫布繪製引擎 (Canvas Rendering)
+      // ==========================================
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvasWidth = rect.width;
+        canvasHeight = rect.height;
+        canvas.width = Math.round(canvasWidth * dpr);
+        canvas.height = Math.round(canvasHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      function drawArrow(from, to, color, lineWidth = 2.5, dashed = false) {
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) return;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        if (dashed) ctx.setLineDash([6, 5]);
+
+        // 線身
+        const headLen = Math.min(13, len * 0.45);
+        const angle = Math.atan2(dy, dx);
+        const endX = to.x - Math.cos(angle) * (headLen * 0.6);
+        const endY = to.y - Math.sin(angle) * (headLen * 0.6);
+
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        // 箭頭
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(to.x, to.y);
+        ctx.lineTo(
+          to.x - headLen * Math.cos(angle - Math.PI / 6.5),
+          to.y - headLen * Math.sin(angle - Math.PI / 6.5)
+        );
+        ctx.lineTo(
+          to.x - headLen * Math.cos(angle + Math.PI / 6.5),
+          to.y - headLen * Math.sin(angle + Math.PI / 6.5)
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawCartesianGrid() {
+        const tl = screenToWorld(0, 0);
+        const br = screenToWorld(canvasWidth, canvasHeight);
+        const minX = Math.floor(tl.x) - 1;
+        const maxX = Math.ceil(br.x) + 1;
+        const minY = Math.floor(br.y) - 1;
+        const maxY = Math.ceil(tl.y) + 1;
+
+        ctx.save();
+        ctx.lineWidth = 1;
+        for (let x = minX; x <= maxX; x++) {
+          const sx = worldToScreen(x, 0).x;
+          ctx.strokeStyle = x === 0 ? 'rgba(100, 116, 139, 0.45)' : 'rgba(148, 163, 184, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, canvasHeight);
+          ctx.stroke();
+        }
+        for (let y = minY; y <= maxY; y++) {
+          const sy = worldToScreen(0, y).y;
+          ctx.strokeStyle = y === 0 ? 'rgba(100, 116, 139, 0.45)' : 'rgba(148, 163, 184, 0.22)';
+          ctx.beginPath();
+          ctx.moveTo(0, sy);
+          ctx.lineTo(canvasWidth, sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawObliqueGrid() {
+        const det = getDeterminant();
+        if (Math.abs(det) < 0.12) return; // 共線時避免網格過度密集
+
+        // 計算畫布四個角落在基底坐標下的範圍
+        const corners = [
+          screenToWorld(0, 0),
+          screenToWorld(canvasWidth, 0),
+          screenToWorld(canvasWidth, canvasHeight),
+          screenToWorld(0, canvasHeight)
+        ];
+        let minBx = Infinity, maxBx = -Infinity, minBy = Infinity, maxBy = -Infinity;
+        for (const c of corners) {
+          const b = worldToBasis(c.x, c.y);
+          if (!b) return;
+          minBx = Math.min(minBx, b.x);
+          maxBx = Math.max(maxBx, b.x);
+          minBy = Math.min(minBy, b.y);
+          maxBy = Math.max(maxBy, b.y);
+        }
+
+        // 限制繪製範圍確保效能
+        const bxStart = Math.max(-25, Math.floor(minBx) - 1);
+        const bxEnd = Math.min(25, Math.ceil(maxBx) + 1);
+        const byStart = Math.max(-25, Math.floor(minBy) - 1);
+        const byEnd = Math.min(25, Math.ceil(maxBy) + 1);
+
+        ctx.save();
+        // 平行於 OB 的網格線 (固定 x = k)
+        for (let k = bxStart; k <= bxEnd; k++) {
+          const p1 = basisToScreen(k, byStart);
+          const p2 = basisToScreen(k, byEnd);
+          ctx.strokeStyle = k === 0 ? 'rgba(22, 163, 74, 0.35)' : 'rgba(37, 99, 235, 0.14)';
+          ctx.lineWidth = k === 0 ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        // 平行於 OA 的網格線 (固定 y = k)
+        for (let k = byStart; k <= byEnd; k++) {
+          const p1 = basisToScreen(bxStart, k);
+          const p2 = basisToScreen(bxEnd, k);
+          ctx.strokeStyle = k === 0 ? 'rgba(37, 99, 235, 0.35)' : 'rgba(22, 163, 74, 0.14)';
+          ctx.lineWidth = k === 0 ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawHandle(pos, label, color, isDragging = false, sublabel = '') {
+        ctx.save();
+        // 外圈光暈
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, isDragging ? 13 : 9, 0, Math.PI * 2);
+        ctx.fillStyle = color + '26';
+        ctx.fill();
+
+        // 中心圓點
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // 標籤文字（含白色描邊增加清晰度）
+        ctx.font = '700 13px Inter, "Noto Sans TC", sans-serif';
+        const tx = pos.x + 11;
+        const ty = pos.y - 10;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeText(label, tx, ty);
+        ctx.fillStyle = color;
+        ctx.fillText(label, tx, ty);
+
+        if (sublabel) {
+          ctx.font = '500 11px Inter, "Noto Sans TC", sans-serif';
+          ctx.strokeText(sublabel, tx, ty + 14);
+          ctx.fillStyle = '#64748b';
+          ctx.fillText(sublabel, tx, ty + 14);
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+        // 1. 網格
+        if (state.showCartesianGrid) drawCartesianGrid();
+        if (state.showObliqueGrid) drawObliqueGrid();
+
+        const O = worldToScreen(0, 0);
+        const A = worldToScreen(state.A.x, state.A.y);
+        const B = worldToScreen(state.B.x, state.B.y);
+
+        // 共線檢查提示
+        const isNearCollinear = Math.abs(getDeterminant()) < 0.25;
+        collinearWarning.classList.toggle('hidden', !isNearCollinear);
+
+        // 2. 區域模式繪製（在基底向量下方，避免遮擋箭頭）
+        if (state.mode === 'region') {
+          const geom = computeRegionGeometry();
+          if (geom.type === 'polygon') {
+            ctx.save();
+            ctx.beginPath();
+            geom.vertices.forEach((v, idx) => {
+              const s = basisToScreen(v.x, v.y);
+              if (idx === 0) ctx.moveTo(s.x, s.y);
+              else ctx.lineTo(s.x, s.y);
+            });
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(234, 88, 12, 0.20)';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ea580c';
+            ctx.stroke();
+
+            // 頂點小圓點
+            for (const v of geom.vertices) {
+              const s = basisToScreen(v.x, v.y);
+              ctx.beginPath();
+              ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#ea580c';
+              ctx.fill();
+            }
+            ctx.restore();
+          } else if (geom.type === 'segment') {
+            const s1 = basisToScreen(geom.vertices[0].x, geom.vertices[0].y);
+            const s2 = basisToScreen(geom.vertices[1].x, geom.vertices[1].y);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(s1.x, s1.y);
+            ctx.lineTo(s2.x, s2.y);
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#ea580c';
+            ctx.stroke();
+
+            [s1, s2].forEach(s => {
+              ctx.beginPath();
+              ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#ea580c';
+              ctx.stroke();
+            });
+            ctx.restore();
+          } else if (geom.type === 'point') {
+            const v = geom.vertices[0];
+            const P = basisToScreen(v.x, v.y);
+            if (state.showAuxLines) drawParallelogramAux(v.x, v.y);
+            drawArrow(O, P, '#ea580c', 3);
+            drawHandle(P, `P(${fmtNum(v.x)}, ${fmtNum(v.y)})`, '#ea580c', false, '基底係數');
+          }
+
+          // 動態掃描軌跡點
+          if (state.scanDots.length > 0) {
+            ctx.save();
+            for (let i = 0; i < state.scanDots.length; i++) {
+              const d = state.scanDots[i];
+              const s = basisToScreen(d.x, d.y);
+              const alpha = 0.15 + 0.65 * (i / state.scanDots.length);
+              ctx.beginPath();
+              ctx.arc(s.x, s.y, 3, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(234, 88, 12, ${alpha.toFixed(2)})`;
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          // 動態掃描當前示範點 P
+          if (state.scanCurrent) {
+            const P = basisToScreen(state.scanCurrent.x, state.scanCurrent.y);
+            if (state.showAuxLines) drawParallelogramAux(state.scanCurrent.x, state.scanCurrent.y);
+            drawArrow(O, P, '#ea580c', 2.5);
+            drawHandle(P, `P(${fmtNum(state.scanCurrent.x)}, ${fmtNum(state.scanCurrent.y)})`, '#ea580c');
+          }
+        }
+
+        // 3. 單點模式輔助線、軌跡與向量 OP
+        if (state.mode === 'point') {
+          // 繪製移動軌跡
+          if (state.showPointTrail && state.pointTrail.length > 1) {
+            ctx.save();
+            ctx.beginPath();
+            state.pointTrail.forEach((pt, idx) => {
+              const s = basisToScreen(pt.x, pt.y);
+              if (idx === 0) ctx.moveTo(s.x, s.y);
+              else ctx.lineTo(s.x, s.y);
+            });
+            ctx.strokeStyle = 'rgba(234, 88, 12, 0.55)';
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 平行四邊形法則輔助虛線
+          if (state.showAuxLines) {
+            drawParallelogramAux(state.px, state.py);
+          }
+        }
+
+        // 4. 基底向量 OA (藍) 與 OB (綠)
+        drawArrow(O, A, '#2563eb', 3);
+        drawArrow(O, B, '#16a34a', 3);
+
+        // 原點 O
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(O.x, O.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.font = '700 13px Inter, sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.strokeText('O', O.x - 16, O.y + 16);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText('O', O.x - 16, O.y + 16);
+        ctx.restore();
+
+        // 可拖曳端點 A, B
+        drawHandle(A, 'A', '#2563eb', state.dragging === 'A');
+        drawHandle(B, 'B', '#16a34a', state.dragging === 'B');
+
+        // 5. 單點模式主向量 OP 與端點 P (繪製於最上層)
+        if (state.mode === 'point') {
+          const P = basisToScreen(state.px, state.py);
+          drawArrow(O, P, '#ea580c', 3);
+          drawHandle(
+            P,
+            `P(${fmtNum(state.px)}, ${fmtNum(state.py)})`,
+            '#ea580c',
+            state.dragging === 'P',
+            'OA, OB 係數'
+          );
+        }
+      }
+
+      function drawParallelogramAux(bx, by) {
+        const O = worldToScreen(0, 0);
+        const xOA = basisToScreen(bx, 0);
+        const yOB = basisToScreen(0, by);
+        const P = basisToScreen(bx, by);
+
+        ctx.save();
+        // 分量向量 x*OA 與 y*OB (細實線/虛線)
+        if (Math.abs(bx) > 0.02) {
+          drawArrow(O, xOA, 'rgba(37, 99, 235, 0.55)', 2, true);
+        }
+        if (Math.abs(by) > 0.02) {
+          drawArrow(O, yOB, 'rgba(22, 163, 74, 0.55)', 2, true);
+        }
+
+        // 平行四邊形閉合虛線
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.6)';
+        ctx.beginPath();
+        ctx.moveTo(xOA.x, xOA.y);
+        ctx.lineTo(P.x, P.y);
+        ctx.moveTo(yOB.x, yOB.y);
+        ctx.lineTo(P.x, P.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ==========================================
+      // 6. UI 同步與資訊更新
+      // ==========================================
+      function updateFormulaAndInfo() {
+        if (state.mode === 'point') {
+          const xStr = fmtNum(state.px);
+          const ySign = state.py < 0 ? '−' : '+';
+          const yAbsStr = fmtNum(Math.abs(state.py));
+
+          formulaDisplay.innerHTML = `
+            <span class="font-bold text-orange-600"><span class="vec-arrow">OP</span></span>
+            <span>=</span>
+            <span class="font-mono font-bold text-blue-600">${xStr}</span>
+            <span class="font-bold text-blue-600"><span class="vec-arrow">OA</span></span>
+            <span>${ySign}</span>
+            <span class="font-mono font-bold text-green-600">${yAbsStr}</span>
+            <span class="font-bold text-green-600"><span class="vec-arrow">OB</span></span>
+          `;
+          pointCoordBadge.textContent = `P(${fmtNum(state.px)}, ${fmtNum(state.py)})`;
+        } else {
+          const xCond = Math.abs(state.xMin - state.xMax) < 1e-6
+            ? `x = ${fmtNum(state.xMin)}`
+            : `${fmtNum(state.xMin)} ≤ x ≤ ${fmtNum(state.xMax)}`;
+          const yCond = Math.abs(state.yMin - state.yMax) < 1e-6
+            ? `y = ${fmtNum(state.yMin)}`
+            : `${fmtNum(state.yMin)} ≤ y ≤ ${fmtNum(state.yMax)}`;
+          let sCond = '';
+          if (state.sumLimitEnabled) {
+            sCond = Math.abs(state.sMin - state.sMax) < 1e-6
+              ? `，x+y = ${fmtNum(state.sMin)}`
+              : `，${fmtNum(state.sMin)} ≤ x+y ≤ ${fmtNum(state.sMax)}`;
+          }
+
+          formulaDisplay.innerHTML = `
+            <span class="font-bold text-orange-600"><span class="vec-arrow">OP</span></span>
+            <span>= x<span class="font-bold text-blue-600"><span class="vec-arrow">OA</span></span> + y<span class="font-bold text-green-600"><span class="vec-arrow">OB</span></span></span>
+            <span class="text-slate-300">|</span>
+            <span class="font-mono text-xs sm:text-sm text-slate-700">${xCond}，${yCond}${sCond}</span>
+          `;
+
+          // 更新區域分析資訊
+          const geom = computeRegionGeometry();
+          if (geom.type === 'empty') {
+            regionSummary.textContent = '無符合條件的點（空集合）';
+            regionAreaInfo.textContent = '請調整 x、y 或 x+y 的範圍條件。';
+          } else if (geom.type === 'point') {
+            const p = geom.vertices[0];
+            regionSummary.textContent = `單點 P(${fmtNum(p.x)}, ${fmtNum(p.y)})`;
+            regionAreaInfo.textContent = '退化為單一位置點，面積 = 0';
+          } else if (geom.type === 'segment') {
+            regionSummary.textContent = '一維線段（共線軌跡）';
+            regionAreaInfo.textContent = '所有滿足條件的 P 點構成一條線段，面積 = 0';
+          } else {
+            const sides = geom.vertices.length;
+            const shapeName = sides === 3 ? '三角形' : (sides === 4 ? '四邊形' : `${sides} 邊形`);
+            regionSummary.textContent = `二維區域（${shapeName}）`;
+            regionAreaInfo.textContent = `面積 = ${geom.area.toFixed(2)} × 平行四邊形 OACB 面積`;
+          }
+        }
+      }
+
+      function syncPointInputs() {
+        const xVal = Number(fmtNum(state.px));
+        const yVal = Number(fmtNum(state.py));
+        inputX.value = xVal;
+        sliderX.value = Math.max(-3, Math.min(3, xVal));
+        inputY.value = yVal;
+        sliderY.value = Math.max(-3, Math.min(3, yVal));
+        updateFormulaAndInfo();
+      }
+
+      function syncRegionInputs() {
+        inXMin.value = fmtNum(state.xMin); slXMin.value = Math.max(-3, Math.min(3, state.xMin));
+        inXMax.value = fmtNum(state.xMax); slXMax.value = Math.max(-3, Math.min(3, state.xMax));
+        inYMin.value = fmtNum(state.yMin); slYMin.value = Math.max(-3, Math.min(3, state.yMin));
+        inYMax.value = fmtNum(state.yMax); slYMax.value = Math.max(-3, Math.min(3, state.yMax));
+        chkSumLimit.checked = state.sumLimitEnabled;
+        sumControls.classList.toggle('opacity-40', !state.sumLimitEnabled);
+        sumControls.classList.toggle('pointer-events-none', !state.sumLimitEnabled);
+        inSMin.value = fmtNum(state.sMin); slSMin.value = Math.max(-4, Math.min(4, state.sMin));
+        inSMax.value = fmtNum(state.sMax); slSMax.value = Math.max(-4, Math.min(4, state.sMax));
+        updateFormulaAndInfo();
+      }
+
+      function recordPointTrail() {
+        if (!state.showPointTrail) return;
+        const last = state.pointTrail[state.pointTrail.length - 1];
+        if (!last || Math.hypot(last.x - state.px, last.y - state.py) > 0.02) {
+          state.pointTrail.push({ x: state.px, y: state.py });
+          if (state.pointTrail.length > 800) state.pointTrail.shift();
+        }
+      }
+
+      // ==========================================
+      // 7. 動態掃描軌跡動畫 (Dynamic Scan Loop)
+      // ==========================================
+      let animFrameId = null;
+
+      function stepScanAnimation() {
+        if (!state.isScanning || state.mode !== 'region') {
+          animFrameId = null;
+          return;
+        }
+
+        const geom = computeRegionGeometry();
+        if (geom.type === 'empty') {
+          state.scanCurrent = null;
+        } else if (geom.type === 'point') {
+          state.scanCurrent = { ...geom.vertices[0] };
+        } else if (geom.type === 'segment') {
+          state.scanT += 0.015;
+          const u = 0.5 - 0.5 * Math.cos(state.scanT * Math.PI);
+          const v0 = geom.vertices[0];
+          const v1 = geom.vertices[1];
+          state.scanCurrent = {
+            x: v0.x + u * (v1.x - v0.x),
+            y: v0.y + u * (v1.y - v0.y)
+          };
+          state.scanDots.push({ ...state.scanCurrent });
+        } else if (geom.type === 'polygon') {
+          // 在多邊形的 (x, y) 範圍內進行平滑的掃描線移動
+          state.scanT += 0.022;
+          // 找出多邊形的 y 範圍
+          let minY = Infinity, maxY = -Infinity;
+          for (const v of geom.vertices) {
+            minY = Math.min(minY, v.y);
+            maxY = Math.max(maxY, v.y);
+          }
+          // 緩慢上下掃描 y，快速左右掃描 x
+          const yPhase = 0.5 - 0.5 * Math.cos(state.scanT * 0.45);
+          const y = minY + yPhase * (maxY - minY);
+
+          // 求水平線 y 與凸多邊形的左右交點
+          let xLo = Infinity, xHi = -Infinity;
+          const verts = geom.vertices;
+          for (let i = 0; i < verts.length; i++) {
+            const p1 = verts[i];
+            const p2 = verts[(i + 1) % verts.length];
+            if ((p1.y <= y && p2.y >= y) || (p2.y <= y && p1.y >= y)) {
+              if (Math.abs(p2.y - p1.y) < 1e-7) {
+                xLo = Math.min(xLo, p1.x, p2.x);
+                xHi = Math.max(xHi, p1.x, p2.x);
+              } else {
+                const t = (y - p1.y) / (p2.y - p1.y);
+                const ix = p1.x + t * (p2.x - p1.x);
+                xLo = Math.min(xLo, ix);
+                xHi = Math.max(xHi, ix);
+              }
+            }
+          }
+          if (xLo <= xHi) {
+            const xPhase = 0.5 - 0.5 * Math.cos(state.scanT * 2.9);
+            const x = xLo + xPhase * (xHi - xLo);
+            state.scanCurrent = { x, y };
+            state.scanDots.push({ x, y });
+          }
+        }
+
+        if (state.scanDots.length > 360) {
+          state.scanDots.shift();
+        }
+
+        render();
+        animFrameId = requestAnimationFrame(stepScanAnimation);
+      }
+
+      function setScanning(active) {
+        state.isScanning = active;
+        iconPlay.classList.toggle('hidden', active);
+        iconPause.classList.toggle('hidden', !active);
+        scanBtnText.textContent = active ? '暫停動態掃描' : '播放動態掃描軌跡';
+        if (active) {
+          if (!animFrameId) animFrameId = requestAnimationFrame(stepScanAnimation);
+        } else {
+          if (animFrameId) {
+            cancelAnimationFrame(animFrameId);
+            animFrameId = null;
+          }
+          render();
+        }
+      }
+
+      // ==========================================
+      // 8. 畫布滑鼠與觸控互動 (Pointer Events)
+      // ==========================================
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.activePointerId !== null) return;
+        const pos = getPointerPos(e);
+        const hitRadius = e.pointerType === 'touch' ? 28 : 18;
+
+        const A = worldToScreen(state.A.x, state.A.y);
+        const B = worldToScreen(state.B.x, state.B.y);
+
+        // 優先檢查 P (單點模式)
+        if (state.mode === 'point') {
+          const P = basisToScreen(state.px, state.py);
+          if (Math.hypot(pos.x - P.x, pos.y - P.y) <= hitRadius) {
+            state.dragging = 'P';
+          }
+        }
+
+        if (!state.dragging && Math.hypot(pos.x - A.x, pos.y - A.y) <= hitRadius) {
+          state.dragging = 'A';
+        } else if (!state.dragging && Math.hypot(pos.x - B.x, pos.y - B.y) <= hitRadius) {
+          state.dragging = 'B';
+        } else if (!state.dragging) {
+          state.dragging = 'pan';
+          state.dragStartScreen = pos;
+          state.dragStartPan = { ...state.panOffset };
+        }
+
+        state.activePointerId = e.pointerId;
+        canvas.setPointerCapture(e.pointerId);
+        render();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (state.activePointerId !== e.pointerId || !state.dragging) return;
+        const pos = getPointerPos(e);
+
+        if (state.dragging === 'pan') {
+          state.panOffset.x = state.dragStartPan.x + (pos.x - state.dragStartScreen.x);
+          state.panOffset.y = state.dragStartPan.y + (pos.y - state.dragStartScreen.y);
+        } else {
+          const w = screenToWorld(pos.x, pos.y);
+          // 輕微吸附到 0.1 單位讓操作更整潔
+          const snap = (v) => Math.round(v * 20) / 20;
+
+          if (state.dragging === 'A') {
+            state.A.x = snap(w.x);
+            state.A.y = snap(w.y);
+          } else if (state.dragging === 'B') {
+            state.B.x = snap(w.x);
+            state.B.y = snap(w.y);
+          } else if (state.dragging === 'P') {
+            const b = worldToBasis(w.x, w.y);
+            if (b) {
+              state.px = Math.round(b.x * 10) / 10;
+              state.py = Math.round(b.y * 10) / 10;
+              recordPointTrail();
+              syncPointInputs();
+            }
+          }
+        }
+        render();
+      });
+
+      function endPointer(e) {
+        if (state.activePointerId !== e.pointerId) return;
+        state.dragging = null;
+        state.activePointerId = null;
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+        render();
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      // 滾輪縮放
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        setScale(state.scale * factor);
+      }, { passive: false });
+
+      function setScale(newScale) {
+        state.scale = Math.max(28, Math.min(180, newScale));
+        zoomLabel.textContent = `${Math.round((state.scale / DEFAULT_SCALE) * 100)}%`;
+        render();
+      }
+
+      // ==========================================
+      // 9. 控制面板事件綁定
+      // ==========================================
+      function switchMode(mode) {
+        state.mode = mode;
+        const isPoint = mode === 'point';
+
+        tabPoint.className = isPoint
+          ? 'py-2 px-3 rounded-lg text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm'
+          : 'py-2 px-3 rounded-lg text-sm font-semibold transition-all text-slate-500 hover:text-slate-800';
+        tabRegion.className = !isPoint
+          ? 'py-2 px-3 rounded-lg text-sm font-semibold transition-all bg-white text-slate-900 shadow-sm'
+          : 'py-2 px-3 rounded-lg text-sm font-semibold transition-all text-slate-500 hover:text-slate-800';
+
+        panelPoint.classList.toggle('hidden', !isPoint);
+        panelRegion.classList.toggle('hidden', isPoint);
+        dragPHint.classList.toggle('hidden', !isPoint);
+
+        if (isPoint && state.isScanning) setScanning(false);
+        updateFormulaAndInfo();
+        render();
+      }
+
+      tabPoint.addEventListener('click', () => switchMode('point'));
+      tabRegion.addEventListener('click', () => switchMode('region'));
+
+      // 單點模式輸入與滑桿
+      function bindPointControl(inputEl, sliderEl, key) {
+        sliderEl.addEventListener('input', () => {
+          state[key] = parseFloat(sliderEl.value);
+          inputEl.value = fmtNum(state[key]);
+          recordPointTrail();
+          updateFormulaAndInfo();
+          render();
+        });
+        inputEl.addEventListener('input', () => {
+          const val = parseFloat(inputEl.value);
+          if (!Number.isNaN(val)) {
+            state[key] = val;
+            sliderEl.value = Math.max(-3, Math.min(3, val));
+            recordPointTrail();
+            updateFormulaAndInfo();
+            render();
+          }
+        });
+      }
+      bindPointControl(inputX, sliderX, 'px');
+      bindPointControl(inputY, sliderY, 'py');
+
+      chkPointTrail.addEventListener('change', () => {
+        state.showPointTrail = chkPointTrail.checked;
+        if (state.showPointTrail) {
+          state.pointTrail = [{ x: state.px, y: state.py }];
+        }
+        render();
+      });
+      btnClearTrail.addEventListener('click', () => {
+        state.pointTrail = state.showPointTrail ? [{ x: state.px, y: state.py }] : [];
+        render();
+      });
+
+      // 區域模式範圍綁定（自動確保 min <= max）
+      function bindRangePair(inMin, slMin, inMax, slMax, minKey, maxKey) {
+        function setMin(val) {
+          if (Number.isNaN(val)) return;
+          state[minKey] = val;
+          if (state[minKey] > state[maxKey]) {
+            state[maxKey] = state[minKey];
+          }
+          state.scanDots = [];
+          syncRegionInputs();
+          render();
+        }
+        function setMax(val) {
+          if (Number.isNaN(val)) return;
+          state[maxKey] = val;
+          if (state[maxKey] < state[minKey]) {
+            state[minKey] = state[maxKey];
+          }
+          state.scanDots = [];
+          syncRegionInputs();
+          render();
+        }
+        slMin.addEventListener('input', () => setMin(parseFloat(slMin.value)));
+        inMin.addEventListener('change', () => setMin(parseFloat(inMin.value)));
+        slMax.addEventListener('input', () => setMax(parseFloat(slMax.value)));
+        inMax.addEventListener('change', () => setMax(parseFloat(inMax.value)));
+      }
+      bindRangePair(inXMin, slXMin, inXMax, slXMax, 'xMin', 'xMax');
+      bindRangePair(inYMin, slYMin, inYMax, slYMax, 'yMin', 'yMax');
+      bindRangePair(inSMin, slSMin, inSMax, slSMax, 'sMin', 'sMax');
+
+      chkSumLimit.addEventListener('change', () => {
+        state.sumLimitEnabled = chkSumLimit.checked;
+        state.scanDots = [];
+        syncRegionInputs();
+        render();
+      });
+
+      // 常見高中範例按鈕
+      const PRESETS = {
+        parallelogram: { xMin: 0, xMax: 1, yMin: 0, yMax: 1, sumLimitEnabled: false, sMin: 0, sMax: 1 },
+        triangle:      { xMin: 0, xMax: 1, yMin: 0, yMax: 1, sumLimitEnabled: true,  sMin: 0, sMax: 1 },
+        segmentAB:     { xMin: 0, xMax: 1, yMin: 0, yMax: 1, sumLimitEnabled: true,  sMin: 1, sMax: 1 },
+        extended:      { xMin: 0, xMax: 2, yMin: -1, yMax: 1, sumLimitEnabled: false, sMin: 0, sMax: 2 }
+      };
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          if (!p) return;
+          Object.assign(state, p);
+          state.scanDots = [];
+          state.scanCurrent = null;
+          syncRegionInputs();
+          render();
+        });
+      });
+
+      // 動態掃描控制
+      btnToggleScan.addEventListener('click', () => setScanning(!state.isScanning));
+      btnClearScan.addEventListener('click', () => {
+        state.scanDots = [];
+        state.scanCurrent = null;
+        render();
+      });
+
+      // 顯示設定開關
+      chkObliqueGrid.addEventListener('change', () => { state.showObliqueGrid = chkObliqueGrid.checked; render(); });
+      chkCartesianGrid.addEventListener('change', () => { state.showCartesianGrid = chkCartesianGrid.checked; render(); });
+      chkAuxLines.addEventListener('change', () => { state.showAuxLines = chkAuxLines.checked; render(); });
+
+      // 縮放與重設
+      btnZoomIn.addEventListener('click', () => setScale(state.scale * 1.18));
+      btnZoomOut.addEventListener('click', () => setScale(state.scale / 1.18));
+      btnResetAll.addEventListener('click', () => {
+        state.A = { ...DEFAULT_A };
+        state.B = { ...DEFAULT_B };
+        state.panOffset = { x: 0, y: 0 };
+        setScale(DEFAULT_SCALE);
+        state.pointTrail = [];
+        state.scanDots = [];
+        state.scanCurrent = null;
+        render();
+      });
+
+      // ==========================================
+      // 10. 初始化
+      // ==========================================
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+        syncPointInputs();
+        syncRegionInputs();
+        resizeCanvas();
+      });
+    })();
+  </script>
+</body>
+</html>
